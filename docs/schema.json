@@ -1,0 +1,200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SachoInvestigation",
+  "description": "Canonical schema for a misinformation investigation in Sacho? (Know Before You Share)",
+  "type": "object",
+  "required": [
+    "investigation_id",
+    "status",
+    "stage",
+    "input_type",
+    "language",
+    "original_input",
+    "claims",
+    "evidence",
+    "summary",
+    "limitations",
+    "created_at",
+    "error"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "investigation_id": {
+      "type": "string",
+      "description": "Unique identifier for the investigation"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["queued", "processing", "completed", "failed"]
+    },
+    "stage": {
+      "type": "string",
+      "enum": ["queued", "extracting", "researching", "analyzing", "reporting", "done"]
+    },
+    "input_type": {
+      "type": "string",
+      "enum": ["text", "url", "image"]
+    },
+    "language": {
+      "type": "string",
+      "enum": ["en", "ne"]
+    },
+    "original_input": {
+      "type": "string",
+      "description": "Raw user-submitted text, URL, or image reference/extracted text"
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["claim", "verdict", "confidence", "explanation", "evidence_ids"],
+        "additionalProperties": false,
+        "properties": {
+          "claim": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": ["TRUE", "FALSE", "MISLEADING", "UNVERIFIED"]
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "system assessment, not a calibrated probability"
+          },
+          "explanation": {
+            "type": "string"
+          },
+          "evidence_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "source",
+          "domain",
+          "url",
+          "stance",
+          "published_at",
+          "retrieved_at",
+          "page_retrieved",
+          "excerpt",
+          "reason",
+          "source_type"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "stance": {
+            "type": "string",
+            "enum": ["supporting", "contradicting", "contextual", "inconclusive"]
+          },
+          "published_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "retrieved_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "page_retrieved": {
+            "type": "boolean"
+          },
+          "excerpt": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "source_type": {
+            "type": "string",
+            "enum": ["primary", "secondary"]
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "string"
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "error": {
+      "type": ["string", "null"]
+    }
+  },
+  "examples": [
+    {
+      "investigation_id": "inv_20261205_001",
+      "status": "completed",
+      "stage": "done",
+      "input_type": "text",
+      "language": "en",
+      "original_input": "The Government of Nepal has declared a 3-day nationwide public holiday starting tomorrow for an unscheduled solar eclipse.",
+      "claims": [
+        {
+          "claim": "The Government of Nepal declared a 3-day nationwide public holiday for a solar eclipse.",
+          "verdict": "FALSE",
+          "confidence": 0.92,
+          "explanation": "No notice of a 3-day holiday has been published by the Ministry of Home Affairs, which is the official authority for public holiday declarations in Nepal.",
+          "evidence_ids": ["ev_1"]
+        }
+      ],
+      "evidence": [
+        {
+          "id": "ev_1",
+          "title": "Public Holiday Notices - Ministry of Home Affairs",
+          "source": "Ministry of Home Affairs, Government of Nepal",
+          "domain": "moha.gov.np",
+          "url": "https://moha.gov.np/en/post/public-holiday-notices",
+          "stance": "contradicting",
+          "published_at": "2026-12-01T04:15:00Z",
+          "retrieved_at": "2026-12-05T15:25:00Z",
+          "page_retrieved": true,
+          "excerpt": "Official list of gazetted and cabinet-approved public holidays for the current fiscal year contains no 3-day solar eclipse holiday.",
+          "reason": "Primary official government repository for national public holiday announcements in Nepal.",
+          "source_type": "primary"
+        }
+      ],
+      "summary": "The claim that the Government of Nepal declared a 3-day public holiday for a solar eclipse is false. Official Ministry of Home Affairs notices contain no such announcement.",
+      "limitations": [
+        "Cabinet decisions announced verbally before official gazette or MoHA portal publication may experience a short delay before appearing online."
+      ],
+      "created_at": "2026-12-05T15:24:30Z",
+      "error": null
+    }
+  ]
+}
