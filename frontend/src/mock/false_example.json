@@ -1,0 +1,40 @@
+{
+  "investigation_id": "sample_false_002",
+  "status": "completed",
+  "stage": "done",
+  "input_type": "text",
+  "language": "en",
+  "original_input": "[Sample data] The Government of Nepal has declared a 3-day nationwide public holiday starting tomorrow for an unscheduled solar eclipse.",
+  "claims": [
+    {
+      "claim": "The Government of Nepal declared a 3-day nationwide public holiday for a solar eclipse.",
+      "verdict": "FALSE",
+      "confidence": 0.92,
+      "explanation": "Sample data: No notice of a 3-day holiday has been published by the Ministry of Home Affairs, which is the official authority for public holiday declarations in Nepal.",
+      "evidence_ids": ["ev_false_1"]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev_false_1",
+      "title": "[Sample data] Public Holiday Notices — Ministry of Home Affairs",
+      "source": "Ministry of Home Affairs, Government of Nepal (Sample Fixture)",
+      "domain": "moha.gov.np",
+      "url": "https://example.org/sample-data/moha-public-holiday-notices",
+      "stance": "contradicting",
+      "published_at": "2026-12-01T04:15:00Z",
+      "retrieved_at": "2026-12-05T15:25:00Z",
+      "page_retrieved": true,
+      "excerpt": "Sample data excerpt: Official list of gazetted and cabinet-approved public holidays for the current fiscal year contains no 3-day solar eclipse holiday.",
+      "reason": "Primary official government repository for national public holiday announcements in Nepal.",
+      "source_type": "primary"
+    }
+  ],
+  "summary": "Sample data: The claim that the Government of Nepal declared a 3-day public holiday for a solar eclipse is false. Official Ministry of Home Affairs notices contain no such announcement.",
+  "limitations": [
+    "Sample data: This record is a static demonstration fixture for offline UI development, not a live investigation.",
+    "Cabinet decisions announced verbally before official gazette or MoHA portal publication may experience a short delay before appearing online."
+  ],
+  "created_at": "2026-12-05T15:24:30Z",
+  "error": null
+}

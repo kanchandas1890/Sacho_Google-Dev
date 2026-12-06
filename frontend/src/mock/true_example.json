@@ -1,0 +1,54 @@
+{
+  "investigation_id": "sample_true_001",
+  "status": "completed",
+  "stage": "done",
+  "input_type": "text",
+  "language": "en",
+  "original_input": "[Sample data] Nepal's standard time is 5 hours and 45 minutes ahead of Coordinated Universal Time (UTC+05:45).",
+  "claims": [
+    {
+      "claim": "Nepal Standard Time operates at an offset of UTC+05:45.",
+      "verdict": "TRUE",
+      "confidence": 0.96,
+      "explanation": "Sample data: Official timekeeping standards in Nepal establish Nepal Standard Time (NPT) at UTC+05:45, measured from the Gaurishankar meridian (86°15'E).",
+      "evidence_ids": ["ev_true_1", "ev_true_2"]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev_true_1",
+      "title": "[Sample data] Nepal Standard Time Reference — Department of Standards and Metrology",
+      "source": "Nepal Bureau of Standards and Metrology (Sample Fixture)",
+      "domain": "nbsm.gov.np",
+      "url": "https://example.org/sample-data/npt-standard-time",
+      "stance": "supporting",
+      "published_at": "2025-04-14T00:00:00Z",
+      "retrieved_at": "2026-12-05T09:10:00Z",
+      "page_retrieved": true,
+      "excerpt": "Sample data excerpt: Nepal Standard Time is set 5 hours and 45 minutes ahead of UTC based on the 86°15' East longitude meridian.",
+      "reason": "Primary national metrology reference defining Nepal's official civil time offset.",
+      "source_type": "primary"
+    },
+    {
+      "id": "ev_true_2",
+      "title": "[Sample data] IANA Time Zone Database — Asia/Kathmandu",
+      "source": "IANA Time Zone Database (Sample Fixture)",
+      "domain": "iana.org",
+      "url": "https://example.org/sample-data/iana-asia-kathmandu",
+      "stance": "supporting",
+      "published_at": "2026-01-10T12:00:00Z",
+      "retrieved_at": "2026-12-05T09:11:00Z",
+      "page_retrieved": true,
+      "excerpt": "Sample data excerpt: Zone Asia/Kathmandu +05:45 — standard time observed year-round without daylight saving transitions.",
+      "reason": "Authoritative international technical registry corroborating the UTC+05:45 offset.",
+      "source_type": "secondary"
+    }
+  ],
+  "summary": "Sample data: The claim that Nepal Standard Time is 5 hours and 45 minutes ahead of UTC (UTC+05:45) is supported by official national timekeeping standards and international time zone registries.",
+  "limitations": [
+    "Sample data: This record is a static demonstration fixture for offline UI development, not a live investigation.",
+    "Historical offsets prior to 1986 (when Nepal used UTC+05:30) are outside the scope of the present-tense claim."
+  ],
+  "created_at": "2026-12-05T09:12:00Z",
+  "error": null
+}

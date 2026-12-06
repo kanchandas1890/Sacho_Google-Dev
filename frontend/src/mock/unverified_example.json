@@ -1,0 +1,55 @@
+{
+  "investigation_id": "sample_unverified_004",
+  "status": "completed",
+  "stage": "done",
+  "input_type": "text",
+  "language": "en",
+  "original_input": "[Sample data] A newly discovered hot spring in Upper Dolpa was tested yesterday and found to contain rare lithium deposits worth USD 4 billion.",
+  "claims": [
+    {
+      "claim": "Recent testing of a hot spring in Upper Dolpa confirmed USD 4 billion in lithium deposits.",
+      "verdict": "UNVERIFIED",
+      "confidence": 0.78,
+      "explanation": "Sample data: No geological survey reports, Department of Mines and Geology notices, or independent laboratory findings could be found confirming or refuting a recent lithium test in Upper Dolpa. Lack of available evidence means the claim remains unverified.",
+      "evidence_ids": ["ev_unv_1", "ev_unv_2"]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev_unv_1",
+      "title": "[Sample data] Mineral Exploration Notices Archive — Department of Mines and Geology",
+      "source": "Department of Mines and Geology (Sample Fixture)",
+      "domain": "dmgnepal.gov.np",
+      "url": "https://example.org/sample-data/dmg-mineral-notices",
+      "stance": "inconclusive",
+      "published_at": null,
+      "retrieved_at": null,
+      "page_retrieved": false,
+      "excerpt": "",
+      "reason": "Listed in search index as the relevant authority, but the target archive page timed out during retrieval and could not be verified directly.",
+      "source_type": "primary"
+    },
+    {
+      "id": "ev_unv_2",
+      "title": "[Sample data] Regional Geological Survey Summary of Karnali Province",
+      "source": "Nepal Geological Bulletin (Sample Fixture)",
+      "domain": "example.org",
+      "url": "https://example.org/sample-data/karnali-geology-summary",
+      "stance": "contextual",
+      "published_at": "2025-08-19T09:00:00Z",
+      "retrieved_at": "2026-12-05T13:20:00Z",
+      "page_retrieved": true,
+      "excerpt": "Sample data excerpt: Preliminary reconnaissance surveys in high-altitude districts remain limited, with no commercial lithium reserve valuations published to date.",
+      "reason": "Provides background on regional mineral documentation without directly addressing an alleged test from yesterday.",
+      "source_type": "secondary"
+    }
+  ],
+  "summary": "Sample data: This claim is unverified. No official geological survey or verified independent report was found to substantiate the alleged Upper Dolpa lithium test, and one primary portal could not be retrieved.",
+  "limitations": [
+    "Sample data: This record is a static demonstration fixture for offline UI development, not a live investigation.",
+    "Field surveys conducted very recently may not yet be digitized or published online.",
+    "One candidate government archive page could not be retrieved during lookup."
+  ],
+  "created_at": "2026-12-05T13:22:00Z",
+  "error": null
+}

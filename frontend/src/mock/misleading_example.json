@@ -1,0 +1,54 @@
+{
+  "investigation_id": "sample_misleading_003",
+  "status": "completed",
+  "stage": "done",
+  "input_type": "text",
+  "language": "en",
+  "original_input": "[Sample data] Nepal Electricity Authority completely ended all electricity imports from India this winter after hydropower generation doubled overnight.",
+  "claims": [
+    {
+      "claim": "Nepal ended all winter electricity imports from India due to an overnight doubling of hydropower output.",
+      "verdict": "MISLEADING",
+      "confidence": 0.84,
+      "explanation": "Sample data: While wet-season hydropower surpluses allow net electricity exports, dry-season winter river flow reductions in run-of-river plants still require scheduled cross-border imports to meet peak evening demand.",
+      "evidence_ids": ["ev_mis_1", "ev_mis_2"]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev_mis_1",
+      "title": "[Sample data] Seasonal Power Trade Operational Bulletin",
+      "source": "Nepal Electricity Authority (Sample Fixture)",
+      "domain": "nea.org.np",
+      "url": "https://example.org/sample-data/nea-seasonal-bulletin",
+      "stance": "contradicting",
+      "published_at": "2026-11-20T08:30:00Z",
+      "retrieved_at": "2026-12-05T11:05:00Z",
+      "page_retrieved": true,
+      "excerpt": "Sample data excerpt: During dry winter months, reduced snowmelt lowers run-of-river generation, requiring dry-season imports alongside rainy-season export surpluses.",
+      "reason": "Direct operational reporting on seasonal import/export balances.",
+      "source_type": "primary"
+    },
+    {
+      "id": "ev_mis_2",
+      "title": "[Sample data] Annual Hydropower Capacity Additions Overview",
+      "source": "Energy Sector Review Nepal (Sample Fixture)",
+      "domain": "example.org",
+      "url": "https://example.org/sample-data/hydropower-capacity-review",
+      "stance": "contextual",
+      "published_at": "2026-10-05T06:00:00Z",
+      "retrieved_at": "2026-12-05T11:06:00Z",
+      "page_retrieved": true,
+      "excerpt": "Sample data excerpt: Installed grid capacity grew steadily over recent fiscal years, contributing to wet-season surpluses rather than an overnight doubling.",
+      "reason": "Provides context showing real capacity growth that viral posts exaggerate into an immediate dry-season cutoff.",
+      "source_type": "secondary"
+    }
+  ],
+  "summary": "Sample data: The claim is misleading. Although Nepal exports surplus electricity during the monsoon season and continues adding grid capacity, dry-season winter imports have not ended and output did not double overnight.",
+  "limitations": [
+    "Sample data: This record is a static demonstration fixture for offline UI development, not a live investigation.",
+    "Real-time daily cross-border dispatch figures fluctuate daily based on river discharge and industrial demand."
+  ],
+  "created_at": "2026-12-05T11:10:00Z",
+  "error": null
+}
