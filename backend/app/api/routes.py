@@ -1,0 +1,80 @@
+import uuid
+from typing import List
+from fastapi import APIRouter, BackgroundTasks, HTTPException, status
+
+from app.database.db import (
+    create_investigation,
+    get_investigation,
+    list_investigations,
+)
+from app.schemas.investigation import (
+    InvestigationCreateResponse,
+    InvestigationListItem,
+    InvestigationReport,
+    TextInvestigateRequest,
+)
+from app.services.pipeline import run_investigation
+
+router = APIRouter()
+
+
+@router.get("/health", tags=["Health"])
+def health_check():
+    return {"status": "ok"}
+
+
+@router.post(
+    "/investigate/text",
+    response_model=InvestigationCreateResponse,
+    status_code=status.HTTP_200_OK,
+    tags=["Investigation"],
+)
+def investigate_text(
+    payload: TextInvestigateRequest,
+    background_tasks: BackgroundTasks,
+):
+    text_content = payload.text.strip()
+    if not text_content:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Text cannot be empty or only whitespace.",
+        )
+
+    # Generate a unique investigation ID
+    investigation_id = f"inv_{uuid.uuid4().hex[:12]}"
+
+    create_investigation(
+        investigation_id=investigation_id,
+        original_input=text_content,
+        language=payload.language.value,
+        input_type="text",
+    )
+
+    # Queue the background task
+    background_tasks.add_task(run_investigation, investigation_id)
+
+    return InvestigationCreateResponse(investigation_id=investigation_id)
+
+
+@router.get(
+    "/investigations/{investigation_id}",
+    response_model=InvestigationReport,
+    tags=["Investigation"],
+)
+def get_investigation_by_id(investigation_id: str):
+    investigation = get_investigation(investigation_id)
+    if not investigation:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Investigation '{investigation_id}' not found.",
+        )
+    return investigation
+
+
+@router.get(
+    "/investigations",
+    response_model=List[InvestigationListItem],
+    tags=["Investigation"],
+)
+def get_investigations_list():
+    return list_investigations()
