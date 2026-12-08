@@ -115,17 +115,28 @@ export async function submitInvestigation(payload) {
     };
   }
 
-  const isUrl = payload.input_type === 'url';
-  const endpoint = isUrl ? `${API_BASE_URL}/api/investigate/url` : `${API_BASE_URL}/api/investigate/text`;
-  const requestBody = isUrl
-    ? { url: payload.original_input, language: payload.language || 'en' }
-    : { text: payload.original_input, language: payload.language || 'en' };
+  let response;
+  if (payload.input_type === 'image') {
+    const formData = new FormData();
+    formData.append('file', payload.file);
+    formData.append('language', payload.language || 'en');
+    response = await fetch(`${API_BASE_URL}/api/investigate/image`, {
+      method: 'POST',
+      body: formData,
+    });
+  } else {
+    const isUrl = payload.input_type === 'url';
+    const endpoint = isUrl ? `${API_BASE_URL}/api/investigate/url` : `${API_BASE_URL}/api/investigate/text`;
+    const requestBody = isUrl
+      ? { url: payload.original_input, language: payload.language || 'en' }
+      : { text: payload.original_input, language: payload.language || 'en' };
 
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(requestBody),
-  });
+    response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(requestBody),
+    });
+  }
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));

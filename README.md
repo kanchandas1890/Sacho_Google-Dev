@@ -35,3 +35,9 @@
 
 ## Known Security Limitations
 - **DNS Rebinding**: `backend/app/services/safe_fetch.py` resolves and validates DNS records before opening the HTTP connection with `httpx`, but does not pin the resolved IP at the socket layer. A TOCTOU DNS rebinding attack between validation and connection remains a known limitation.
+
+## Tesseract OCR Setup on Windows (Image Fallback)
+If `NVIDIA_VISION_MODEL` is not set, image uploads fall back to local Tesseract OCR with Nepali (`nep`) and English (`eng`) language data:
+1. Install Tesseract for Windows (e.g. from UB Mannheim's Tesseract installer or `winget install UB-Mannheim.TesseractOCR`).
+2. During installation, expand **Additional language data** and select **Nepali (`nep`)** (English `eng` is included by default), or download `nep.traineddata` from `tesseract-ocr/tessdata` into `C:\Program Files\Tesseract-OCR\tessdata\`.
+3. Add `C:\Program Files\Tesseract-OCR` to your Windows `PATH`, then verify with `tesseract --list-langs` (should list `eng` and `nep`).

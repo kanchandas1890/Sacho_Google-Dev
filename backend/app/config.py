@@ -15,6 +15,7 @@ class Settings:
         "NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1"
     )
     NVIDIA_MODEL: str = os.getenv("NVIDIA_MODEL", "")
+    NVIDIA_VISION_MODEL: str = os.getenv("NVIDIA_VISION_MODEL", "")
     TAVILY_API_KEY: str = os.getenv("TAVILY_API_KEY", "")
 
 
