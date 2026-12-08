@@ -4,7 +4,7 @@ Transitions through extracting -> researching -> analyzing -> reporting -> done.
 """
 
 import logging
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from app.agents import (
     AnalyzedClaimResult,
@@ -28,7 +28,7 @@ from app.services.safe_fetch import FRIENDLY_FETCH_ERROR, fetch_text
 logger = logging.getLogger(__name__)
 
 
-def run_investigation(investigation_id: str) -> None:
+def run_investigation(investigation_id: str, extracted_text: Optional[str] = None) -> None:
     """
     Synchronous pipeline task executed as a FastAPI BackgroundTask.
     Transitions through extracting -> researching -> analyzing -> reporting -> done.
@@ -61,6 +61,14 @@ def run_investigation(investigation_id: str) -> None:
                 )
                 return
             text_for_extraction = fetch_res.text
+        elif input_type == "image":
+            if not extracted_text or not extracted_text.strip():
+                set_investigation_failed(
+                    investigation_id,
+                    "No readable text was found in the image. Please paste the text instead.",
+                )
+                return
+            text_for_extraction = extracted_text.strip()
 
         extraction = extract_claims(client=client, model=model, original_input=text_for_extraction)
         target_language = requested_language if requested_language in {"en", "ne"} else extraction.detected_language
@@ -127,13 +135,19 @@ def run_investigation(investigation_id: str) -> None:
             )
             evidence_payload.extend(ac.evidence_items)
 
+        limitations = list(report.limitations)
+        if input_type == "image":
+            screenshot_note = "Screenshots may be cropped, edited or taken out of context."
+            if screenshot_note not in limitations:
+                limitations.append(screenshot_note)
+
         # Stage 5: Save results & mark done / completed
         save_investigation_results(
             investigation_id=investigation_id,
             claims=claims_payload,
             evidence=evidence_payload,
             summary=report.summary,
-            limitations=report.limitations,
+            limitations=limitations,
         )
         logger.info("[%s] Stage -> done (status=completed)", investigation_id)
 

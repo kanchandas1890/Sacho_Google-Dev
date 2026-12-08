@@ -19,6 +19,7 @@ from app.agents.gemini_client import (
     PipelineError,
     QuotaExceededError,
     get_current_date_context,
+    get_current_nepal_date,
 )
 from app.config import settings
 from app.services.safe_fetch import fetch_text, resolve_final_url
@@ -78,6 +79,28 @@ def research_claim(
     date_hint = " ".join(d for d in extracted_claim.dates if d.strip())
     if date_hint:
         query = f"{query} ({date_hint})"
+    normalized_query = query.casefold()
+    is_holiday_query = any(
+        term in normalized_query
+        for term in ("holiday", "day off", "weekend", "weekly", "साप्ताहिक", "बिदा", "छुट्टी")
+    )
+    search_options = {}
+    if is_holiday_query:
+        current_date = get_current_nepal_date().isoformat()
+        if "weekend" in normalized_query or "weekly" in normalized_query or "साप्ताहिक" in normalized_query:
+            query = (
+                f"{query} Nepal current government office weekly holiday "
+                f"Saturday Sunday policy as of {current_date}"
+            )
+        else:
+            query = (
+                f"{query} Nepal Ministry of Home Affairs official public "
+                f"holiday schedule as of {current_date}"
+            )
+        search_options = {
+            "include_domains": ["moha.gov.np", "rajpatra.dop.gov.np", "opmcm.gov.np"],
+            "include_domains_mode": "prefer",
+        }
     logger.debug("Researching claim %d (%s)", claim_index, get_current_date_context())
 
     try:
@@ -85,6 +108,7 @@ def research_claim(
             query=query,
             search_depth="advanced",
             max_results=MAX_SOURCES_PER_CLAIM,
+            **search_options,
         )
     except Exception as exc:
         msg = str(exc).lower()

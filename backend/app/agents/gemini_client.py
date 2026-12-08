@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 
 T = TypeVar("T")
 ModelT = TypeVar("ModelT", bound=BaseModel)
+NEPAL_TIMEZONE = timezone(timedelta(hours=5, minutes=45))
 
 DEFAULT_TIMEOUT_SECONDS = 60
 MAX_RETRIES = 3
@@ -112,11 +113,15 @@ def generate_structured_response(
     return response_schema.model_validate_json(content)
 
 
+def get_current_nepal_date() -> date:
+    """Return today's Gregorian date in Nepal Standard Time."""
+    return datetime.now(timezone.utc).astimezone(NEPAL_TIMEZONE).date()
+
+
 def get_current_date_context() -> str:
     """Return current UTC and Nepal Time (plus BS if nepali_datetime is installed)."""
     utc_now = datetime.now(timezone.utc)
-    npt_tz = timezone(timedelta(hours=5, minutes=45))
-    npt_now = utc_now.astimezone(npt_tz)
+    npt_now = utc_now.astimezone(NEPAL_TIMEZONE)
     ctx = (
         f"Current Date/Time: {utc_now.strftime('%Y-%m-%d %H:%M UTC')} | "
         f"{npt_now.strftime('%Y-%m-%d %H:%M NPT (UTC+05:45)')}"
