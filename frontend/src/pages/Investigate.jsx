@@ -21,11 +21,20 @@ export default function Investigate() {
 
     const trimmed = inputVal.trim();
     if (!trimmed) {
-      setValidationError('Please enter a claim or text snippet to investigate.');
+      setValidationError(
+        activeTab === 'url'
+          ? 'Please enter a URL to investigate.'
+          : 'Please enter a claim or text snippet to investigate.'
+      );
       return;
     }
 
-    if (trimmed.length < 10) {
+    if (activeTab === 'url') {
+      if (!/^https?:\/\/.+/i.test(trimmed)) {
+        setValidationError('Please enter a valid http:// or https:// URL.');
+        return;
+      }
+    } else if (trimmed.length < 10) {
       setValidationError('Please provide at least 10 characters for a verifiable claim.');
       return;
     }

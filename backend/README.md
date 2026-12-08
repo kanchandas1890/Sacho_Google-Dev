@@ -17,8 +17,9 @@ FastAPI backend service for **Sacho? (Know Before You Share)** misinformation in
    Variables:
    - `CORS_ORIGIN`: Allowed frontend origin (e.g., `http://localhost:5173`).
    - `DB_PATH`: SQLite database file path (e.g., `./sacho.db`).
-   - `GEMINI_API_KEY`: API key for Gemini SDK.
-   - `GEMINI_MODEL`: Model identifier.
+   - `NVIDIA_API_KEY`: API key for the NVIDIA API.
+   - `NVIDIA_BASE_URL`: OpenAI-compatible NVIDIA API endpoint.
+   - `NVIDIA_MODEL`: NVIDIA model identifier.
 
 3. **Install dependencies**:
    ```bash

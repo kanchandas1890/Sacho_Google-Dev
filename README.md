@@ -32,3 +32,6 @@
 - [System Specification (`docs/SPEC.md`)](docs/SPEC.md)
 - [Investigation JSON Schema (`docs/schema.json`)](docs/schema.json)
 - [Agent Rules (`GEMINI.md`)](GEMINI.md)
+
+## Known Security Limitations
+- **DNS Rebinding**: `backend/app/services/safe_fetch.py` resolves and validates DNS records before opening the HTTP connection with `httpx`, but does not pin the resolved IP at the socket layer. A TOCTOU DNS rebinding attack between validation and connection remains a known limitation.
