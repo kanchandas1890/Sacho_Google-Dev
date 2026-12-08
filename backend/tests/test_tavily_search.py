@@ -6,6 +6,7 @@ and downstream evidence_analyzer.py.
 import os
 import sys
 import unittest
+from datetime import date
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -53,6 +54,60 @@ class TestTavilySearchIntegration(unittest.TestCase):
                     claim_index=0,
                     extracted_claim=self.claim,
                 )
+
+    def test_holiday_search_includes_date_and_official_source_context(self) -> None:
+        claim = ExtractedClaim(
+            claim="Tomorrow is a public holiday in Nepal.",
+            entities=[],
+            dates=["2026-12-09", "Wednesday"],
+            places=["Nepal"],
+        )
+        with patch.dict(os.environ, {"TAVILY_API_KEY": "test-key"}, clear=False), patch(
+            "app.agents.researcher.TavilyClient"
+        ) as mock_client_cls:
+            mock_client_cls.return_value.search.return_value = {"results": []}
+
+            research_claim(
+                client=None,
+                model="nvidia/test-model",
+                claim_index=0,
+                extracted_claim=claim,
+            )
+
+        query = mock_client_cls.return_value.search.call_args.kwargs["query"]
+        self.assertIn("2026-12-09", query)
+        self.assertIn("Nepal Ministry of Home Affairs official public holiday schedule", query)
+        self.assertIn("moha.gov.np", mock_client_cls.return_value.search.call_args.kwargs["include_domains"])
+        self.assertEqual(
+            mock_client_cls.return_value.search.call_args.kwargs["include_domains_mode"],
+            "prefer",
+        )
+
+    def test_weekend_search_includes_current_nepal_policy_date(self) -> None:
+        claim = ExtractedClaim(
+            claim="Saturday and Sunday are weekly holidays in Nepal.",
+            entities=[],
+            dates=[],
+            places=["Nepal"],
+        )
+        with patch.dict(os.environ, {"TAVILY_API_KEY": "test-key"}, clear=False), patch(
+            "app.agents.researcher.TavilyClient"
+        ) as mock_client_cls, patch(
+            "app.agents.researcher.get_current_nepal_date",
+            return_value=date(2026, 12, 8),
+        ):
+            mock_client_cls.return_value.search.return_value = {"results": []}
+
+            research_claim(
+                client=None,
+                model="nvidia/test-model",
+                claim_index=0,
+                extracted_claim=claim,
+            )
+
+        query = mock_client_cls.return_value.search.call_args.kwargs["query"]
+        self.assertIn("current government office weekly holiday", query)
+        self.assertIn("as of 2026-12-08", query)
 
     def test_empty_tavily_results_returns_empty_and_unverified(self) -> None:
         with patch.dict(os.environ, {"TAVILY_API_KEY": "test-key"}, clear=False), patch(

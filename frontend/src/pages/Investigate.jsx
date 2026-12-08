@@ -9,6 +9,7 @@ export default function Investigate() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('text');
   const [inputVal, setInputVal] = useState('');
+  const [imageFile, setImageFile] = useState(null);
   const [language, setLanguage] = useState('en');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [validationError, setValidationError] = useState('');
@@ -19,33 +20,40 @@ export default function Investigate() {
     setValidationError('');
     setServerError('');
 
-    const trimmed = inputVal.trim();
-    if (!trimmed) {
-      setValidationError(
-        activeTab === 'url'
-          ? 'Please enter a URL to investigate.'
-          : 'Please enter a claim or text snippet to investigate.'
-      );
-      return;
-    }
-
-    if (activeTab === 'url') {
-      if (!/^https?:\/\/.+/i.test(trimmed)) {
-        setValidationError('Please enter a valid http:// or https:// URL.');
+    if (activeTab === 'image') {
+      if (!imageFile) {
+        setValidationError('Please select a JPEG, PNG, or WebP image (max 5 MB).');
         return;
       }
-    } else if (trimmed.length < 10) {
-      setValidationError('Please provide at least 10 characters for a verifiable claim.');
-      return;
+    } else {
+      const trimmed = inputVal.trim();
+      if (!trimmed) {
+        setValidationError(
+          activeTab === 'url'
+            ? 'Please enter a URL to investigate.'
+            : 'Please enter a claim or text snippet to investigate.'
+        );
+        return;
+      }
+
+      if (activeTab === 'url') {
+        if (!/^https?:\/\/.+/i.test(trimmed)) {
+          setValidationError('Please enter a valid http:// or https:// URL.');
+          return;
+        }
+      } else if (trimmed.length < 10) {
+        setValidationError('Please provide at least 10 characters for a verifiable claim.');
+        return;
+      }
     }
 
     try {
       setIsSubmitting(true);
-      const res = await submitInvestigation({
-        input_type: activeTab,
-        original_input: trimmed,
-        language: language,
-      });
+      const res = await submitInvestigation(
+        activeTab === 'image'
+          ? { input_type: 'image', file: imageFile, language }
+          : { input_type: activeTab, original_input: inputVal.trim(), language }
+      );
 
       if (res && res.investigation_id) {
         navigate(`/investigation/${res.investigation_id}`);
@@ -87,9 +95,24 @@ export default function Investigate() {
       {serverError && (
         <div className="p-4 bg-rose-50 border border-rose-200 rounded-lg text-rose-800 text-sm flex items-start gap-2.5">
           <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-rose-600" />
-          <div>
-            <strong>Error: </strong>
-            <span>{serverError}</span>
+          <div className="space-y-2">
+            <div>
+              <strong>Error: </strong>
+              <span>{serverError}</span>
+            </div>
+            {activeTab !== 'text' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('text');
+                  setServerError('');
+                  setValidationError('');
+                }}
+                className="text-xs font-semibold underline text-rose-900 hover:text-rose-950"
+              >
+                Switch to Text tab and paste the claim instead
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -97,7 +120,11 @@ export default function Investigate() {
       {/* Main Form Component */}
       <ClaimInput
         activeTab={activeTab}
-        onTabChange={setActiveTab}
+        onTabChange={(tab) => {
+          setActiveTab(tab);
+          setValidationError('');
+          setServerError('');
+        }}
         inputVal={inputVal}
         onInputChange={(val) => {
           setInputVal(val);
@@ -105,6 +132,9 @@ export default function Investigate() {
             setValidationError('');
           }
         }}
+        imageFile={imageFile}
+        onImageChange={setImageFile}
+        onValidationError={setValidationError}
         onSubmit={handleSubmit}
         isSubmitting={isSubmitting}
         language={language}

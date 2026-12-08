@@ -1,17 +1,58 @@
-import React from 'react';
-import { FileText, Link2, Image, ShieldAlert, ArrowRight, Loader2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { FileText, Link2, Image, ShieldAlert, ArrowRight, Loader2, Upload, X } from 'lucide-react';
+
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 export default function ClaimInput({
   activeTab,
   onTabChange,
   inputVal,
   onInputChange,
+  imageFile,
+  onImageChange,
+  onValidationError,
   onSubmit,
   isSubmitting = false,
   language,
   validationError = '',
 }) {
   const isNepali = language === 'ne';
+  const [previewUrl, setPreviewUrl] = useState(null);
+
+  useEffect(() => {
+    if (!imageFile) {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(imageFile);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [imageFile]);
+
+  const handleFileSelect = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      onImageChange?.(null);
+      onValidationError?.('Only JPEG, PNG, and WebP images are supported.');
+      return;
+    }
+    if (file.size === 0) {
+      onImageChange?.(null);
+      onValidationError?.('The selected image file is empty.');
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      onImageChange?.(null);
+      onValidationError?.('Image exceeds the 5 MB maximum size limit.');
+      return;
+    }
+
+    onValidationError?.('');
+    onImageChange?.(file);
+  };
 
   return (
     <div className="w-full bg-white rounded-xl border border-slate-200/80 shadow-sm p-6 sm:p-8">
@@ -50,22 +91,80 @@ export default function ClaimInput({
         <button
           type="button"
           role="tab"
-          aria-selected={false}
-          disabled
-          aria-disabled="true"
-          className="flex items-center gap-2 pb-3 px-3 border-b-2 border-transparent text-sm font-medium text-slate-400 cursor-not-allowed opacity-60"
-          title="Image & screenshot upload investigation coming soon"
+          aria-selected={activeTab === 'image'}
+          onClick={() => onTabChange('image')}
+          className={`flex items-center gap-2 pb-3 px-3 border-b-2 text-sm font-medium transition-colors ${
+            activeTab === 'image'
+              ? 'border-slate-900 text-slate-900 font-semibold'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
         >
           <Image className="w-4 h-4" />
           <span>{isNepali ? 'तस्बिर (Image)' : 'Image'}</span>
-          <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 bg-slate-100 text-slate-500 rounded border border-slate-200">
-            Coming soon
-          </span>
         </button>
       </div>
 
       <form onSubmit={onSubmit} className="space-y-4">
-        {activeTab === 'url' ? (
+        {activeTab === 'image' ? (
+          <div className="space-y-3">
+            <label className="block text-sm font-medium text-slate-700">
+              {isNepali
+                ? 'जाँच गर्नुपर्ने समाचार वा पोस्टको स्क्रिनसट अपलोड गर्नुहोस्:'
+                : 'Upload a screenshot or image containing the claim (JPEG, PNG, WebP, max 5 MB):'}
+            </label>
+
+            {!imageFile ? (
+              <label
+                htmlFor="claim-image-input"
+                className="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-slate-400 rounded-lg p-8 cursor-pointer bg-slate-50/50 transition-colors"
+              >
+                <Upload className="w-7 h-7 text-slate-400 mb-2" />
+                <span className="text-sm font-medium text-slate-700">
+                  Click to choose an image file
+                </span>
+                <span className="text-xs text-slate-500 mt-1">
+                  JPEG, PNG, or WebP up to 5 MB
+                </span>
+                <input
+                  id="claim-image-input"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleFileSelect}
+                  disabled={isSubmitting}
+                  className="hidden"
+                />
+              </label>
+            ) : (
+              <div className="relative border border-slate-200 rounded-lg p-3 bg-slate-50">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-mono text-slate-600 truncate max-w-xs">
+                    {imageFile.name} ({(imageFile.size / 1024).toFixed(1)} KB)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onImageChange?.(null)}
+                    disabled={isSubmitting}
+                    className="inline-flex items-center gap-1 text-xs text-rose-600 hover:text-rose-800 font-medium"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    <span>Remove</span>
+                  </button>
+                </div>
+                {previewUrl && (
+                  <img
+                    src={previewUrl}
+                    alt="Uploaded claim preview"
+                    className="max-h-64 mx-auto rounded border border-slate-200 object-contain"
+                  />
+                )}
+              </div>
+            )}
+
+            {validationError && (
+              <p className="text-xs text-rose-600 font-medium">{validationError}</p>
+            )}
+          </div>
+        ) : activeTab === 'url' ? (
           <div>
             <label htmlFor="claim-url-input" className="block text-sm font-medium text-slate-700 mb-1.5">
               {isNepali ? 'जाँच गर्नुपर्ने समाचार वा पृष्ठको वेब लिङ्क (URL):' : 'Enter the article or web page URL to investigate:'}
@@ -124,7 +223,9 @@ export default function ClaimInput({
           <ShieldAlert className="w-4 h-4 flex-shrink-0 text-amber-700 mt-0.5" aria-hidden="true" />
           <div>
             <strong className="font-semibold text-amber-950">Privacy Notice: </strong>
-            Submitted text and screenshots are securely transmitted to Google's Gemini API for claim extraction and research verification. Please avoid submitting personal identifiable information (PII), private conversations, or confidential credentials.
+            {activeTab === 'image'
+              ? 'Uploaded images are processed by third-party AI services to extract text for verification. Please avoid uploading personal data, private conversations, or sensitive credentials.'
+              : 'Submitted text and URLs are processed by third-party AI services for claim extraction and research verification. Please avoid submitting personal identifiable information (PII), private conversations, or confidential credentials.'}
           </div>
         </div>
 
@@ -132,7 +233,7 @@ export default function ClaimInput({
         <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3">
           <button
             type="submit"
-            disabled={isSubmitting || !inputVal.trim()}
+            disabled={isSubmitting || (activeTab === 'image' ? !imageFile : !inputVal.trim())}
             className="inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-slate-900 text-white text-sm font-medium rounded-lg hover:bg-slate-800 active:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2 disabled:opacity-40 disabled:cursor-not-allowed shadow-sm transition-all"
           >
             {isSubmitting ? (
