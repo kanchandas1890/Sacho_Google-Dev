@@ -10,8 +10,12 @@ load_dotenv(dotenv_path=env_path)
 class Settings:
     DB_PATH: str = os.getenv("DB_PATH", "./sacho.db")
     CORS_ORIGIN: str = os.getenv("CORS_ORIGIN", "http://localhost:5173")
-    GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
-    GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "")
+    NVIDIA_API_KEY: str = os.getenv("NVIDIA_API_KEY", "")
+    NVIDIA_BASE_URL: str = os.getenv(
+        "NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1"
+    )
+    NVIDIA_MODEL: str = os.getenv("NVIDIA_MODEL", "")
+    TAVILY_API_KEY: str = os.getenv("TAVILY_API_KEY", "")
 
 
 settings = Settings()

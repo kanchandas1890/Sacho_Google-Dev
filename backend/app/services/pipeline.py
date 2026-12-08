@@ -1,20 +1,38 @@
-import time
-from datetime import datetime, timezone
+"""
+Synchronous investigation pipeline using the NVIDIA API.
+Transitions through extracting -> researching -> analyzing -> reporting -> done.
+"""
+
+import logging
 from typing import Any, Dict, List
 
+from app.agents import (
+    AnalyzedClaimResult,
+    PipelineError,
+    RetrievedSource,
+    analyze_claim_evidence,
+    extract_claims,
+    generate_report,
+    get_ai_client,
+    get_ai_model,
+    research_claim,
+)
 from app.database.db import (
     get_investigation,
     save_investigation_results,
     set_investigation_failed,
     update_investigation_stage,
 )
+from app.services.safe_fetch import FRIENDLY_FETCH_ERROR, fetch_text
+
+logger = logging.getLogger(__name__)
 
 
 def run_investigation(investigation_id: str) -> None:
     """
     Synchronous pipeline task executed as a FastAPI BackgroundTask.
     Transitions through extracting -> researching -> analyzing -> reporting -> done.
-    Catches any error, sets status='failed' with human-readable error, and avoids stack traces.
+    Catches any error, sets status='failed' with a human-readable error, and never logs API keys.
     """
     try:
         inv = get_investigation(investigation_id)
@@ -23,82 +41,106 @@ def run_investigation(investigation_id: str) -> None:
             return
 
         original_input = inv.get("original_input", "")
-        language = inv.get("language", "en")
-        snippet = (original_input[:80] + "...") if len(original_input) > 80 else original_input
+        input_type = inv.get("input_type", "text")
+        requested_language = inv.get("language", "en")
 
-        # Step 1: Extracting
+        client = get_ai_client()
+        model = get_ai_model()
+
+        # Stage 1: Extracting
+        logger.info("[%s] Stage -> extracting (input_type=%s)", investigation_id, input_type)
         update_investigation_stage(investigation_id, stage="extracting", status="processing")
-        time.sleep(0.5)
 
-        # Step 2: Researching
+        text_for_extraction = original_input
+        if input_type == "url":
+            fetch_res = fetch_text(original_input)
+            if not fetch_res.page_retrieved or not fetch_res.text.strip():
+                set_investigation_failed(
+                    investigation_id,
+                    fetch_res.error or FRIENDLY_FETCH_ERROR,
+                )
+                return
+            text_for_extraction = fetch_res.text
+
+        extraction = extract_claims(client=client, model=model, original_input=text_for_extraction)
+        target_language = requested_language if requested_language in {"en", "ne"} else extraction.detected_language
+
+        # Stage 2: Researching
+        logger.info("[%s] Stage -> researching (%d claims)", investigation_id, len(extraction.claims))
         update_investigation_stage(investigation_id, stage="researching")
-        time.sleep(0.5)
+        sources_by_claim: List[List[RetrievedSource]] = []
+        evidence_counter = 1
+        for idx, ext_claim in enumerate(extraction.claims):
+            claim_sources = research_claim(
+                client=client,
+                model=model,
+                claim_index=idx,
+                extracted_claim=ext_claim,
+                evidence_counter_start=evidence_counter,
+            )
+            sources_by_claim.append(claim_sources)
+            evidence_counter += len(claim_sources)
 
-        # Step 3: Analyzing
+        # Stage 3: Analyzing
+        logger.info("[%s] Stage -> analyzing", investigation_id)
         update_investigation_stage(investigation_id, stage="analyzing")
-        time.sleep(0.5)
+        analyzed_claims: List[AnalyzedClaimResult] = []
+        for ext_claim, claim_sources in zip(extraction.claims, sources_by_claim):
+            analyzed = analyze_claim_evidence(
+                client=client,
+                model=model,
+                extracted_claim=ext_claim,
+                retrieved_sources=claim_sources,
+                target_language=target_language,
+            )
+            analyzed_claims.append(analyzed)
 
-        # Step 4: Reporting
+        # Stage 4: Reporting
+        logger.info("[%s] Stage -> reporting (language=%s)", investigation_id, target_language)
         update_investigation_stage(investigation_id, stage="reporting")
-        time.sleep(0.5)
-
-        # Build schema-compliant mock data
-        now_iso = datetime.now(timezone.utc).isoformat()
-        evidence_id = "ev_mock_001"
-
-        if language == "ne":
-            mock_claim_text = f"प्रस्तुत दाबी: {snippet}"
-            mock_explanation = "हाल उपलब्ध आधिकारिक स्रोतहरूबाट यस दाबीको पूर्ण पुष्टि हुन सकेको छैन।"
-            mock_summary = f"[MOCK] प्रारम्भिक अनुसन्धान: '{snippet}' सम्बन्धी दाबी थप प्रमाण बिना प्रमाणीकरण हुन सकेन।"
-            mock_limitations = [
-                "[MOCK] यो विकास तथा परीक्षण प्रयोजनका लागि सिर्जना गरिएको नमुना (mock) प्रतिवेदन हो।",
-                "स्थानीय स्रोतहरूबाट प्रत्यक्ष प्रतिक्रिया आउन समय लाग्न सक्छ।"
-            ]
-        else:
-            mock_claim_text = f"Extracted statement: {snippet}"
-            mock_explanation = "Insufficient official documentation found in public record repositories to substantiate or refute the claim."
-            mock_summary = f"[MOCK] Preliminary analysis of: '{snippet}'. The extracted claim remains unverified pending corroboration from authorized sources."
-            mock_limitations = [
-                "[MOCK] This is a mock investigation report generated for testing and validation purposes.",
-                "Official announcements may have publication latency across government web portals."
-            ]
-
-        claims: List[Dict[str, Any]] = [
-            {
-                "claim": mock_claim_text,
-                "verdict": "UNVERIFIED",
-                "confidence": 0.65,
-                "explanation": mock_explanation,
-                "evidence_ids": [evidence_id],
-            }
-        ]
-
-        evidence: List[Dict[str, Any]] = [
-            {
-                "id": evidence_id,
-                "title": "National Information Center Index",
-                "source": "Government Information Portal (Mock)",
-                "domain": "nepal.gov.np",
-                "url": "https://nepal.gov.np/mock-notice",
-                "stance": "inconclusive",
-                "published_at": None,
-                "retrieved_at": now_iso,
-                "page_retrieved": True,
-                "excerpt": "No explicit national gazette or official press release found matching the exact query keywords.",
-                "reason": "Standard primary governmental source for verifying public notifications in Nepal.",
-                "source_type": "primary",
-            }
-        ]
-
-        # Step 5: Save results & mark done / completed
-        save_investigation_results(
-            investigation_id=investigation_id,
-            claims=claims,
-            evidence=evidence,
-            summary=mock_summary,
-            limitations=mock_limitations,
+        report = generate_report(
+            client=client,
+            model=model,
+            target_language=target_language,
+            analyzed_claims=analyzed_claims,
         )
 
-    except Exception as e:
-        clean_err = f"Investigation pipeline failed during execution: {type(e).__name__}"
+        # Assemble schema-compliant claims and evidence lists
+        claims_payload: List[Dict[str, Any]] = []
+        evidence_payload: List[Dict[str, Any]] = []
+
+        for idx, ac in enumerate(analyzed_claims):
+            explanation = (
+                report.claim_explanations[idx]
+                if idx < len(report.claim_explanations)
+                else ""
+            )
+            evidence_ids = [ev["id"] for ev in ac.evidence_items]
+            claims_payload.append(
+                {
+                    "claim": ac.claim,
+                    "verdict": ac.verdict,
+                    "confidence": ac.confidence,
+                    "explanation": explanation,
+                    "evidence_ids": evidence_ids,
+                }
+            )
+            evidence_payload.extend(ac.evidence_items)
+
+        # Stage 5: Save results & mark done / completed
+        save_investigation_results(
+            investigation_id=investigation_id,
+            claims=claims_payload,
+            evidence=evidence_payload,
+            summary=report.summary,
+            limitations=report.limitations,
+        )
+        logger.info("[%s] Stage -> done (status=completed)", investigation_id)
+
+    except PipelineError as exc:
+        logger.warning("[%s] Pipeline failed: %s", investigation_id, exc.user_message)
+        set_investigation_failed(investigation_id, exc.user_message)
+    except Exception as exc:
+        clean_err = f"Investigation pipeline failed during execution: {type(exc).__name__}"
+        logger.error("[%s] %s", investigation_id, clean_err)
         set_investigation_failed(investigation_id, clean_err)

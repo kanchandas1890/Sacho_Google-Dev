@@ -5,7 +5,7 @@ These rules apply to all agents working on the **Sacho?** misinformation investi
 ## 1. Tech Stack
 - **Frontend**: React + Vite + Tailwind CSS
 - **Backend**: FastAPI + Python 3.11
-- **AI SDK**: `google-genai` SDK
+- **AI SDK**: OpenAI-compatible NVIDIA API
 - **Database**: SQLite
 
 ## 2. Verdicts & Epistemic Integrity
