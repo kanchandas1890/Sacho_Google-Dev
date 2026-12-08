@@ -115,15 +115,21 @@ export async function submitInvestigation(payload) {
     };
   }
 
-  const response = await fetch(`${API_BASE_URL}/api/investigations`, {
+  const isUrl = payload.input_type === 'url';
+  const endpoint = isUrl ? `${API_BASE_URL}/api/investigate/url` : `${API_BASE_URL}/api/investigate/text`;
+  const requestBody = isUrl
+    ? { url: payload.original_input, language: payload.language || 'en' }
+    : { text: payload.original_input, language: payload.language || 'en' };
+
+  const response = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+    body: JSON.stringify(requestBody),
   });
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.detail || `Server error (${response.status})`);
+    throw new Error(errorData.error || errorData.detail || `Server error (${response.status})`);
   }
 
   return response.json();
@@ -155,7 +161,7 @@ export async function getInvestigation(id) {
       throw new Error(`Investigation '${id}' was not found.`);
     }
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.detail || `Failed to fetch investigation (${response.status})`);
+    throw new Error(errorData.error || errorData.detail || `Failed to fetch investigation (${response.status})`);
   }
 
   return response.json();
@@ -173,7 +179,7 @@ export async function getHistory() {
   const response = await fetch(`${API_BASE_URL}/api/investigations`);
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.detail || `Failed to fetch investigation history (${response.status})`);
+    throw new Error(errorData.error || errorData.detail || `Failed to fetch investigation history (${response.status})`);
   }
 
   return response.json();

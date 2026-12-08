@@ -12,8 +12,10 @@ from app.schemas.investigation import (
     InvestigationListItem,
     InvestigationReport,
     TextInvestigateRequest,
+    UrlInvestigateRequest,
 )
 from app.services.pipeline import run_investigation
+from app.services.safe_fetch import UnsafeURLError, validate_safe_url
 
 router = APIRouter()
 
@@ -51,6 +53,45 @@ def investigate_text(
     )
 
     # Queue the background task
+    background_tasks.add_task(run_investigation, investigation_id)
+
+    return InvestigationCreateResponse(investigation_id=investigation_id)
+
+
+@router.post(
+    "/investigate/url",
+    response_model=InvestigationCreateResponse,
+    status_code=status.HTTP_200_OK,
+    tags=["Investigation"],
+)
+def investigate_url(
+    payload: UrlInvestigateRequest,
+    background_tasks: BackgroundTasks,
+):
+    url_content = payload.url.strip()
+    if not url_content:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="URL cannot be empty.",
+        )
+
+    try:
+        validated_url, _ = validate_safe_url(url_content)
+    except UnsafeURLError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+    investigation_id = f"inv_{uuid.uuid4().hex[:12]}"
+
+    create_investigation(
+        investigation_id=investigation_id,
+        original_input=validated_url,
+        language=payload.language.value,
+        input_type="url",
+    )
+
     background_tasks.add_task(run_investigation, investigation_id)
 
     return InvestigationCreateResponse(investigation_id=investigation_id)

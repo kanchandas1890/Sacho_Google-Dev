@@ -98,6 +98,11 @@ class TextInvestigateRequest(BaseModel):
     language: Language = Language.EN
 
 
+class UrlInvestigateRequest(BaseModel):
+    url: str = Field(..., min_length=1, max_length=2048, description="URL to investigate")
+    language: Language = Language.EN
+
+
 class InvestigationCreateResponse(BaseModel):
     investigation_id: str
 

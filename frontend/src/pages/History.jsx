@@ -123,7 +123,7 @@ export default function HistoryPage() {
         <div className="space-y-3">
           {items.map((item) => {
             const primaryClaim = item.claims?.[0];
-            const verdict = primaryClaim?.verdict || 'UNVERIFIED';
+            const verdict = primaryClaim?.verdict || item.first_claim_verdict || 'UNVERIFIED';
             const dateStr = item.created_at
               ? new Date(item.created_at).toLocaleDateString('en-US', {
                   month: 'short',
@@ -148,9 +148,11 @@ export default function HistoryPage() {
                     <span className="text-xs font-mono text-slate-400 bg-slate-50 px-2 py-0.5 rounded border border-slate-100">
                       {item.investigation_id}
                     </span>
-                    <span className="text-xs uppercase font-medium text-slate-500">
-                      {item.language === 'ne' ? 'नेपाली (ne)' : 'English (en)'}
-                    </span>
+                    {item.language && (
+                      <span className="text-xs uppercase font-medium text-slate-500">
+                        {item.language === 'ne' ? 'नेपाली (ne)' : 'English (en)'}
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-2 text-xs text-slate-400">
@@ -160,16 +162,24 @@ export default function HistoryPage() {
                 </div>
 
                 <h3 className="text-sm sm:text-base font-semibold text-slate-900 group-hover:text-blue-700 transition-colors line-clamp-2 mb-2">
-                  {primaryClaim ? primaryClaim.claim : item.original_input}
+                  {primaryClaim ? primaryClaim.claim : item.summary || item.original_input || item.investigation_id}
                 </h3>
 
-                <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
-                  {item.summary || item.original_input}
-                </p>
+                {(item.summary || item.original_input) && (
+                  <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                    {item.summary || item.original_input}
+                  </p>
+                )}
 
                 <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400">
                   <span>
-                    Status: <strong className="font-mono text-slate-600">{item.status}</strong> ({item.stage})
+                    {item.status ? (
+                      <>
+                        Status: <strong className="font-mono text-slate-600">{item.status}</strong> ({item.stage})
+                      </>
+                    ) : (
+                      'Completed / Saved Record'
+                    )}
                   </span>
                   <span className="group-hover:translate-x-0.5 transition-transform text-slate-600 flex items-center gap-1 font-medium">
                     View report &rarr;
