@@ -1,0 +1,82 @@
+[
+  {
+    "id": "claim_en_01",
+    "language": "en",
+    "input_type": "text",
+    "claim": "Nepal Standard Time is UTC+05:45.",
+    "expected_verdict": "",
+    "notes": "Fill in expected_verdict as TRUE, FALSE, MISLEADING, or UNVERIFIED."
+  },
+  {
+    "id": "claim_en_02",
+    "language": "en",
+    "input_type": "text",
+    "claim": "Mount Everest is the tallest mountain in the world at 8,848.86 meters.",
+    "expected_verdict": "",
+    "notes": ""
+  },
+  {
+    "id": "claim_en_03",
+    "language": "en",
+    "input_type": "text",
+    "claim": "Nepal declared Saturday and Sunday as a permanent two-day weekly public holiday for all government offices.",
+    "expected_verdict": "",
+    "notes": ""
+  },
+  {
+    "id": "claim_en_04",
+    "language": "en",
+    "input_type": "text",
+    "claim": "Kathmandu is the only metropolitan city in Nepal.",
+    "expected_verdict": "",
+    "notes": ""
+  },
+  {
+    "id": "claim_en_05",
+    "language": "en",
+    "input_type": "text",
+    "claim": "Nepal's central bank is Nepal Rastra Bank.",
+    "expected_verdict": "",
+    "notes": ""
+  },
+  {
+    "id": "claim_ne_01",
+    "language": "ne",
+    "input_type": "text",
+    "claim": "नेपालको मानक समय UTC+05:45 हो।",
+    "expected_verdict": "",
+    "notes": ""
+  },
+  {
+    "id": "claim_ne_02",
+    "language": "ne",
+    "input_type": "text",
+    "claim": "सगरमाथाको उचाइ ८,८४८.८६ मिटर छ।",
+    "expected_verdict": "",
+    "notes": ""
+  },
+  {
+    "id": "claim_ne_03",
+    "language": "ne",
+    "input_type": "text",
+    "claim": "नेपालमा हाल सबै सरकारी कार्यालयमा शनिबार र आइतबार दुई दिन साप्ताहिक बिदा छ।",
+    "expected_verdict": "",
+    "notes": ""
+  },
+  {
+    "id": "claim_ne_04",
+    "language": "ne",
+    "input_type": "text",
+    "claim": "पोखरा नेपालको राजधानी सहर हो।",
+    "expected_verdict": "",
+    "notes": ""
+  },
+  {
+    "id": "claim_ne_05",
+    "language": "ne",
+    "input_type": "text",
+    "claim": "नेपाल राष्ट्र बैंक नेपालको केन्द्रीय बैंक हो।",
+    "expected_verdict": "",
+    "notes": ""
+  }
+]

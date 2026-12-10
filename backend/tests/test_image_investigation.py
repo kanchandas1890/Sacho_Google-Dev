@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 
+from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from PIL import Image
 
@@ -14,6 +15,7 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
+from app.api.routes import router  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services.image_reader import MAX_IMAGE_BYTES  # noqa: E402
 
@@ -80,3 +82,14 @@ def test_empty_file_rejected() -> None:
     )
     assert resp.status_code == 400
     assert "empty" in resp.json()["error"].lower()
+
+
+def test_investigate_image_route_registered_once() -> None:
+    matching_routes = [
+        route
+        for route in router.routes
+        if isinstance(route, APIRoute)
+        and route.path in {"/investigate/image", "/api/investigate/image"}
+        and "POST" in (route.methods or set())
+    ]
+    assert len(matching_routes) == 1

@@ -203,6 +203,34 @@ class TestTavilySearchIntegration(unittest.TestCase):
         self.assertEqual(analyzed.verdict, "TRUE")
         self.assertEqual(analyzed.evidence_items[0]["url"], sample_url)
 
+    def test_tavily_search_passes_explicit_timeout_and_handles_timeout(self) -> None:
+        from app.agents.researcher import TAVILY_TIMEOUT_SECONDS
+
+        with patch.dict(os.environ, {"TAVILY_API_KEY": "test-key"}, clear=False), patch(
+            "app.agents.researcher.TavilyClient"
+        ) as mock_client_cls:
+            mock_client_cls.return_value.search.return_value = {"results": []}
+            research_claim(
+                client=None,
+                model="mock-model",
+                claim_index=0,
+                extracted_claim=self.claim,
+            )
+            self.assertEqual(
+                mock_client_cls.return_value.search.call_args.kwargs.get("timeout"),
+                TAVILY_TIMEOUT_SECONDS,
+            )
+
+            mock_client_cls.return_value.search.side_effect = TimeoutError("Read timed out")
+            with self.assertRaises(PipelineError) as ctx:
+                research_claim(
+                    client=None,
+                    model="mock-model",
+                    claim_index=0,
+                    extracted_claim=self.claim,
+                )
+            self.assertIn("timed out", ctx.exception.user_message.lower())
+
 
 if __name__ == "__main__":
     unittest.main()

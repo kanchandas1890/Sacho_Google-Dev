@@ -4,7 +4,7 @@ Shared NVIDIA client, structured responses, retry/backoff, timeout, error handli
 and prompt-injection delimiter helpers for Sacho agents.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 import logging
 import os
 import random

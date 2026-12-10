@@ -72,6 +72,7 @@ class Evidence(BaseModel):
     excerpt: str
     reason: str
     source_type: SourceType
+    source_tier: Optional[str] = None
 
     model_config = {"extra": "forbid"}
 

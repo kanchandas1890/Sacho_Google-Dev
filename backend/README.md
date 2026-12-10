@@ -4,33 +4,21 @@ FastAPI backend service for **Sacho? (Know Before You Share)** misinformation in
 
 ## Setup Instructions
 
-1. **Navigate to the backend directory**:
-   ```bash
-   cd backend
-   ```
+From the repository root, run these commands in **PowerShell**:
+```powershell
+cd backend
+py -m venv .venv
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
 
-2. **Configure environment variables**:
-   Ensure `.env` exists (copied from `.env.example`):
-   ```bash
-   cp .env.example .env
-   ```
-   Variables:
-   - `CORS_ORIGIN`: Allowed frontend origin (e.g., `http://localhost:5173`).
-   - `DB_PATH`: SQLite database file path (e.g., `./sacho.db`).
-   - `NVIDIA_API_KEY`: API key for the NVIDIA API.
-   - `NVIDIA_BASE_URL`: OpenAI-compatible NVIDIA API endpoint.
-   - `NVIDIA_MODEL`: NVIDIA model identifier.
-
-3. **Install dependencies**:
-   ```bash
-   pip install -r requirements.txt
-   ```
+Update `backend/.env` with your NVIDIA and Tavily API keys. The server can start without them, but investigation requests need the relevant keys.
 
 ## Running the Server
 
 Start the development server with live reload:
-```bash
-uvicorn app.main:app --reload
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
 
 The service runs at `http://127.0.0.1:8000`.

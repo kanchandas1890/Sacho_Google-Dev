@@ -67,8 +67,9 @@ def generate_report(
     facts_lines: List[str] = []
     for idx, ac in enumerate(analyzed_claims, start=1):
         ev_summaries = [
-            f"- [{ev['id']}] ({ev['source']}, domain={ev['domain']}, stance={ev['stance']}, "
-            f"page_retrieved={ev['page_retrieved']}): {ev['reason']}"
+            f"- [{ev['id']}] ({ev['source']}, domain={ev['domain']}, url={ev['url']}, "
+            f"tier={ev.get('source_tier', ev['source_type'])}, published_at={ev.get('published_at') or 'unknown'}, "
+            f"stance={ev['stance']}, page_retrieved={ev['page_retrieved']}): {ev['reason']}"
             for ev in ac.evidence_items
         ]
         facts_lines.append(
@@ -89,7 +90,8 @@ def generate_report(
         f"{lang_instruction}\n\n"
         "Rules:\n"
         "1. Use ONLY the facts provided in the analysis below. Never invent new sources, URLs, dates, or claims.\n"
-        "2. Return exactly one explanation in `claim_explanations` for each claim, in the exact order given.\n"
+        "2. Return exactly one explanation in `claim_explanations` for each claim, in the exact order given, "
+        "giving a plain, easy-to-understand reason for the verdict in the target language.\n"
         "3. Clearly note if evidence was unretrieved, thin, conflicting, or outdated in `limitations`.\n"
         "4. Remember that UNVERIFIED is not FALSE.\n\n"
         f"{wrapped_facts}"

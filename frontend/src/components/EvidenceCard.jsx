@@ -38,6 +38,25 @@ function formatDate(isoString) {
   }
 }
 
+function getSourceTypeLabel(sourceTier, sourceType, isNepali) {
+  if (sourceTier === 'official_gov') {
+    return isNepali ? 'आधिकारिक सरकारी स्रोत' : 'Official Gov Source';
+  }
+  if (sourceTier === 'reliable_news') {
+    return isNepali ? 'स्थापित समाचार / तथ्य-जाँच' : 'Established News / Fact-Check';
+  }
+  if (sourceTier === 'social_media') {
+    return isNepali ? 'सामाजिक सञ्जाल' : 'Social Media';
+  }
+  if (sourceTier === 'other') {
+    return isNepali ? 'अन्य वेब स्रोत' : 'Other Web Source';
+  }
+  if (sourceType === 'primary') {
+    return isNepali ? 'प्राथमिक स्रोत' : 'Primary source';
+  }
+  return isNepali ? 'द्वितीयक स्रोत' : 'Secondary source';
+}
+
 export default function EvidenceCard({ evidence, isNepali = false }) {
   const {
     title,
@@ -50,11 +69,13 @@ export default function EvidenceCard({ evidence, isNepali = false }) {
     excerpt,
     reason,
     source_type = 'secondary',
+    source_tier,
   } = evidence || {};
 
   const stanceStyle = STANCE_BADGES[stance] || STANCE_BADGES.inconclusive;
   const publishedDateText = formatDate(published_at);
   const displayExcerpt = excerpt && excerpt.trim().length > 0 ? excerpt : 'Excerpt unavailable';
+  const sourceTypeLabel = getSourceTypeLabel(source_tier, source_type, isNepali);
 
   return (
     <article className="bg-white border border-slate-200 rounded-lg p-4 sm:p-5 shadow-sm hover:border-slate-300 transition-colors">
@@ -67,9 +88,9 @@ export default function EvidenceCard({ evidence, isNepali = false }) {
             {stanceStyle.label}
           </span>
 
-          {/* Primary / Secondary Tag */}
-          <span className="inline-flex items-center text-xs text-slate-500 bg-slate-100 px-2 py-0.5 rounded font-mono">
-            {source_type === 'primary' ? 'Primary source' : 'Secondary source'}
+          {/* Primary / Secondary / Tier Tag */}
+          <span className="inline-flex items-center text-xs text-slate-600 bg-slate-100 px-2 py-0.5 rounded font-mono">
+            {sourceTypeLabel}
           </span>
         </div>
 
@@ -101,7 +122,7 @@ export default function EvidenceCard({ evidence, isNepali = false }) {
         {source && <span className="font-medium text-slate-700">{source}</span>}
         <span className="flex items-center gap-1">
           <Calendar className="w-3 h-3 text-slate-400" />
-          <span>Published: {publishedDateText}</span>
+          <span>{isNepali ? 'प्रकाशित:' : 'Published:'} {publishedDateText}</span>
         </span>
       </div>
 
@@ -123,7 +144,9 @@ export default function EvidenceCard({ evidence, isNepali = false }) {
       {/* Epistemic reason */}
       {reason && (
         <p className="text-xs text-slate-600 leading-normal">
-          <span className="font-semibold text-slate-700">Assessment relevance: </span>
+          <span className="font-semibold text-slate-700">
+            {isNepali ? 'निष्कर्षको कारण: ' : 'Reason: '}
+          </span>
           {reason}
         </p>
       )}

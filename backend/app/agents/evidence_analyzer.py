@@ -5,9 +5,10 @@ Verifies verbatim excerpts against fetched page text and enforces verdict/confid
 """
 
 from dataclasses import dataclass
+from datetime import date
 import logging
 import re
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional, Set
 
 from openai import OpenAI
 from pydantic import BaseModel, Field
@@ -18,28 +19,22 @@ from app.agents.gemini_client import (
     call_with_retry,
     generate_structured_response,
     get_current_date_context,
+    get_current_nepal_date,
     wrap_untrusted_data,
 )
 from app.agents.researcher import RetrievedSource
+from app.agents.source_ranking import (
+    classify_source_tier,
+    is_social_media_domain,
+    source_tier_rank,
+)
 
 logger = logging.getLogger(__name__)
 
 MAX_SOURCE_TEXT_FOR_PROMPT = 6000
-SOCIAL_MEDIA_DOMAINS = {
-    "facebook.com",
-    "fb.com",
-    "m.facebook.com",
-    "twitter.com",
-    "x.com",
-    "instagram.com",
-    "tiktok.com",
-    "youtube.com",
-    "youtu.be",
-    "reddit.com",
-    "threads.net",
-    "linkedin.com",
-}
 _URL_DATE_RE = re.compile(r"/(20\d{2}|19\d{2})[-/](0[1-9]|1[0-2])(?:[-/](0[1-9]|[12]\d|3[01]))?(?:/|$|\?)")
+_QUOTED_SPAN_RE = re.compile(r'["“]([^"”]{12,})["”]')
+_ISO_YMD_RE = re.compile(r"^(\d{4})-(\d{2})(?:-(\d{2}))?")
 
 
 class AnalyzedSourceItem(BaseModel):
@@ -95,8 +90,7 @@ def _normalize_published_at(value: Optional[str]) -> Optional[str]:
 
 
 def _is_social_media_domain(domain: str) -> bool:
-    d = (domain or "").lower().strip()
-    return any(d == sm or d.endswith("." + sm) for sm in SOCIAL_MEDIA_DOMAINS)
+    return is_social_media_domain(domain)
 
 
 def _extract_url_date_hint(url: str) -> Optional[str]:
@@ -105,6 +99,151 @@ def _extract_url_date_hint(url: str) -> Optional[str]:
         return None
     year, month, day = match.groups()
     return f"{year}-{month}-{day}" if day else f"{year}-{month}"
+
+
+def _normalize_ws(text: str) -> str:
+    return re.sub(r"\s+", " ", (text or "").strip())
+
+
+def _quote_in_text(quote: str, page_text: str) -> bool:
+    norm_quote = _normalize_ws(quote)
+    norm_page = _normalize_ws(page_text)
+    if not norm_quote or not norm_page:
+        return False
+    return norm_quote in norm_page
+
+
+def _strip_unverified_quotes(text: str, page_text: str, page_retrieved: bool) -> str:
+    if not text:
+        return text
+
+    def _replace(match: re.Match[str]) -> str:
+        quoted = match.group(1)
+        if page_retrieved and _quote_in_text(quoted, page_text):
+            return match.group(0)
+        return "[unverified quote removed]"
+
+    return _QUOTED_SPAN_RE.sub(_replace, text)
+
+
+def _token_set(text: str) -> Set[str]:
+    return {w for w in re.findall(r"\w+", (text or "").casefold()) if len(w) > 2}
+
+
+def _jaccard_similarity(a: Set[str], b: Set[str]) -> float:
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+
+def _are_same_story(ev_a: Dict[str, Any], ev_b: Dict[str, Any]) -> bool:
+    if ev_a["domain"] == ev_b["domain"]:
+        return True
+    title_sim = _jaccard_similarity(_token_set(ev_a["title"]), _token_set(ev_b["title"]))
+    if title_sim >= 0.70:
+        return True
+    excerpt_a = ev_a.get("excerpt", "")
+    excerpt_b = ev_b.get("excerpt", "")
+    if excerpt_a != "Excerpt unavailable" and excerpt_b != "Excerpt unavailable":
+        ex_sim = _jaccard_similarity(_token_set(excerpt_a), _token_set(excerpt_b))
+        if ex_sim >= 0.65:
+            return True
+    return False
+
+
+def _count_independent_reliable_stories(items: List[Dict[str, Any]]) -> int:
+    clusters: List[Dict[str, Any]] = []
+    for item in items:
+        if any(_are_same_story(item, existing) for existing in clusters):
+            continue
+        clusters.append(item)
+    return len(clusters)
+
+
+def _enforce_verdict_rule(verdict: str, evidence_items: List[Dict[str, Any]]) -> str:
+    """
+    Enforce in code:
+    TRUE, FALSE, or MISLEADING requires:
+    - at least 1 official_gov source directly addressing the claim, OR
+    - at least 2 independent reliable sources (official_gov or reliable_news),
+      with copies of the same story counted as 1.
+    Otherwise return UNVERIFIED.
+    """
+    stances = [ev["stance"] for ev in evidence_items]
+    has_supporting = "supporting" in stances
+    has_contradicting = "contradicting" in stances
+
+    if has_supporting and has_contradicting and verdict in {"TRUE", "FALSE"}:
+        return "UNVERIFIED"
+    if not has_supporting and not has_contradicting and verdict in {"TRUE", "FALSE"}:
+        return "UNVERIFIED"
+    if verdict not in {"TRUE", "FALSE", "MISLEADING"}:
+        return "UNVERIFIED"
+
+    if verdict == "TRUE":
+        allowed_stances = {"supporting"}
+    elif verdict == "FALSE":
+        allowed_stances = {"contradicting"}
+    else:  # MISLEADING
+        allowed_stances = {"contradicting", "contextual", "supporting"}
+
+    addressing = [
+        ev
+        for ev in evidence_items
+        if ev.get("page_retrieved")
+        and ev.get("stance") in allowed_stances
+        and ev.get("excerpt") != "Excerpt unavailable"
+    ]
+
+    if any(ev.get("source_tier") == "official_gov" for ev in addressing):
+        return verdict
+
+    reliable_addressing = [
+        ev for ev in addressing if ev.get("source_tier") in {"official_gov", "reliable_news"}
+    ]
+    if _count_independent_reliable_stories(reliable_addressing) >= 2:
+        return verdict
+
+    return "UNVERIFIED"
+
+
+def _parse_iso_date(value: Optional[str]) -> Optional[date]:
+    if not value:
+        return None
+    m = _ISO_YMD_RE.match(value.strip())
+    if not m:
+        return None
+    year = int(m.group(1))
+    month = int(m.group(2))
+    day = int(m.group(3)) if m.group(3) else 1
+    try:
+        return date(year, month, day)
+    except ValueError:
+        return None
+
+
+def _detect_outdated_news(
+    extracted_claim: ExtractedClaim,
+    evidence_items: List[Dict[str, Any]],
+    model_outdated_flag: bool,
+) -> bool:
+    if model_outdated_flag:
+        return True
+    # If claim explicitly mentions a past year (e.g. 2021, 2022), don't auto-flag as "old news presented as current"
+    current_date = get_current_nepal_date()
+    claim_years = [int(y) for y in re.findall(r"\b(19\d{2}|20\d{2})\b", extracted_claim.claim)]
+    if any(y < current_date.year for y in claim_years):
+        return False
+
+    decisive_dates = [
+        _parse_iso_date(ev.get("published_at"))
+        for ev in evidence_items
+        if ev.get("stance") in {"supporting", "contradicting"}
+    ]
+    valid_dates = [d for d in decisive_dates if d is not None]
+    if valid_dates and all((current_date - d).days > 365 for d in valid_dates):
+        return True
+    return False
 
 
 def analyze_claim_evidence(
@@ -217,12 +356,13 @@ def analyze_claim_evidence(
 
     for src in retrieved_sources:
         item = analyzed_by_id.get(src.id)
-        is_social = _is_social_media_domain(src.domain)
+        tier = getattr(src, "source_tier", None) or classify_source_tier(src.domain)
+        is_social = tier == "social_media" or _is_social_media_domain(src.domain)
 
         if item:
             excerpt = item.excerpt.strip()
-            # Verbatim substring check against fetched page text
-            if not src.page_retrieved or not excerpt or excerpt not in src.page_text:
+            # Verbatim/normalized-whitespace substring check against fetched page text
+            if not src.page_retrieved or not excerpt or not _quote_in_text(excerpt, src.page_text):
                 excerpt = "Excerpt unavailable"
 
             raw_source_name = item.source.strip()
@@ -232,27 +372,31 @@ def analyze_claim_evidence(
                 source_name = raw_source_name
 
             stance = item.stance
-            source_type = "secondary" if is_social else item.source_type
-            published_at = _normalize_published_at(item.published_at)
+            source_type = "primary" if tier == "official_gov" else "secondary"
+            published_at = (
+                _normalize_published_at(item.published_at)
+                or getattr(src, "published_at", None)
+                or _extract_url_date_hint(src.url)
+            )
             default_reason = (
                 "दाबीसँग सम्बन्धित स्रोतको मूल्याङ्कन गरिएको छ।"
                 if target_language == "ne"
                 else "Evaluated against claim."
             )
-            reason = item.reason.strip() or default_reason
+            reason = _strip_unverified_quotes(item.reason.strip(), src.page_text, src.page_retrieved) or default_reason
         else:
             excerpt = "Excerpt unavailable"
             stance = "inconclusive"
             source_name = src.domain
-            source_type = "primary" if src.domain.endswith(".gov.np") or src.domain == "who.int" else "secondary"
-            published_at = None
+            source_type = "primary" if tier == "official_gov" else "secondary"
+            published_at = getattr(src, "published_at", None) or _extract_url_date_hint(src.url)
             reason = (
                 "स्रोत प्राप्त भए पनि विश्लेषण प्रतिवेदनमा वर्गीकरण हुन सकेन।"
                 if target_language == "ne"
                 else "Source was retrieved but not classified in analysis output."
             )
 
-        # Enforce social media & title/snippet-only -> inconclusive
+        # Enforce social media & unverified/title/snippet-only -> inconclusive
         is_title_or_snippet_only = (
             excerpt == "Excerpt unavailable"
             or excerpt.strip().lower() == src.title.strip().lower()
@@ -277,41 +421,48 @@ def analyze_claim_evidence(
                 "excerpt": excerpt,
                 "reason": reason,
                 "source_type": source_type,
+                "source_tier": tier,
             }
         )
 
-    # Enforce epistemic & confidence rules in code
-    verdict = analysis.verdict
+    # Sort evidence by source tier (official_gov -> reliable_news -> other -> social_media)
+    evidence_items.sort(key=lambda ev: source_tier_rank(ev.get("source_tier", "other")))
+
+    # Enforce epistemic, quote-recheck, outdated-news & confidence rules in code
+    verdict = _enforce_verdict_rule(analysis.verdict, evidence_items)
     confidence = max(0.0, min(1.0, float(analysis.confidence)))
 
     any_page_retrieved = any(src.page_retrieved for src in retrieved_sources)
     if not any_page_retrieved:
         confidence = min(confidence, 0.5)
 
-    has_supporting = "supporting" in stances
-    has_contradicting = "contradicting" in stances
-
-    # Conflicting or completely inconclusive evidence -> UNVERIFIED
-    if has_supporting and has_contradicting:
-        verdict = "UNVERIFIED"
-    elif not has_supporting and not has_contradicting and verdict in {"TRUE", "FALSE"}:
-        verdict = "UNVERIFIED"
+    outdated_flag = _detect_outdated_news(extracted_claim, evidence_items, analysis.outdated_flag)
+    key_findings = list(analysis.key_findings)
+    if outdated_flag:
+        outdated_note = (
+            "चेतावनी: यस दाबीलाई समर्थन गर्ने स्रोतहरू पुराना वा फरक समयका छन् (पुरानो समाचारलाई हालको जस्तै प्रस्तुत गरिएको हुन सक्छ)।"
+            if target_language == "ne"
+            else "Warning: Supporting sources are from an earlier date (old news may be presented as current)."
+        )
+        if outdated_note not in key_findings:
+            key_findings.append(outdated_note)
 
     if verdict == "UNVERIFIED":
         confidence = min(confidence, 0.4)
 
     logger.info(
-        "Analysis complete for claim: verdict=%s, confidence=%.2f, sources=%d",
+        "Analysis complete for claim: verdict=%s, confidence=%.2f, sources=%d, outdated=%s",
         verdict,
         confidence,
         len(evidence_items),
+        outdated_flag,
     )
     return AnalyzedClaimResult(
         claim=extracted_claim.claim,
         verdict=verdict,
         confidence=confidence,
         date_place_entity_match=analysis.date_place_entity_match,
-        outdated_flag=analysis.outdated_flag,
-        key_findings=analysis.key_findings,
+        outdated_flag=outdated_flag,
+        key_findings=key_findings,
         evidence_items=evidence_items,
     )

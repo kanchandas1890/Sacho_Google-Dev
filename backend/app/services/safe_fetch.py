@@ -14,6 +14,7 @@ Security controls:
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import ipaddress
+import re
 import socket
 from typing import Optional, Set, Tuple
 from urllib.parse import urljoin, urlparse
@@ -50,6 +51,69 @@ class FetchResult:
     page_retrieved: bool
     retrieved_at: Optional[str]
     error: Optional[str] = None
+    published_at: Optional[str] = None
+
+
+_META_DATE_RE = re.compile(
+    r'<meta[^>]+(?:property|name|itemprop)\s*=\s*["\']'
+    r'(?:article:published_time|og:published_time|pubdate|publishdate|datePublished|dc\.date(?:\.issued)?|date)'
+    r'["\'][^>]*content\s*=\s*["\']([^"\']+)["\']',
+    re.IGNORECASE,
+)
+_META_DATE_REV_RE = re.compile(
+    r'<meta[^>]+content\s*=\s*["\']([^"\']+)["\'][^>]*'
+    r'(?:property|name|itemprop)\s*=\s*["\']'
+    r'(?:article:published_time|og:published_time|pubdate|publishdate|datePublished|dc\.date(?:\.issued)?|date)'
+    r'["\']',
+    re.IGNORECASE,
+)
+_JSONLD_DATE_RE = re.compile(r'"datePublished"\s*:\s*"([^"]+)"', re.IGNORECASE)
+_URL_DATE_RE = re.compile(r"/(20\d{2}|19\d{2})[-/](0[1-9]|1[0-2])(?:[-/](0[1-9]|[12]\d|3[01]))?(?:/|$|\?)")
+_ISO_DATE_PREFIX_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})")
+_ISO_YM_PREFIX_RE = re.compile(r"^(\d{4}-\d{2})")
+
+
+def _normalize_extracted_date(raw_date: Optional[str]) -> Optional[str]:
+    if not raw_date:
+        return None
+    cleaned = raw_date.strip()
+    if not cleaned:
+        return None
+    match = _ISO_DATE_PREFIX_RE.match(cleaned)
+    if match:
+        return match.group(1)
+    match_ym = _ISO_YM_PREFIX_RE.match(cleaned)
+    if match_ym:
+        return match_ym.group(1)
+    return None
+
+
+def extract_published_at(html: str, url: str = "") -> Optional[str]:
+    """Extract publication date from HTML metadata (trafilatura/meta/JSON-LD) or URL."""
+    if html:
+        try:
+            meta = trafilatura.extract_metadata(html)
+            if meta and getattr(meta, "date", None):
+                normalized = _normalize_extracted_date(str(meta.date))
+                if normalized:
+                    return normalized
+        except Exception:
+            pass
+
+        for pattern in (_META_DATE_RE, _META_DATE_REV_RE, _JSONLD_DATE_RE):
+            m = pattern.search(html)
+            if m:
+                normalized = _normalize_extracted_date(m.group(1))
+                if normalized:
+                    return normalized
+
+    if url:
+        m = _URL_DATE_RE.search(url)
+        if m:
+            year, month, day = m.groups()
+            return f"{year}-{month}-{day}" if day else f"{year}-{month}"
+
+    return None
 
 
 def _extract_domain(url: str) -> str:
@@ -291,6 +355,7 @@ def fetch_text(url: str, timeout: float = DEFAULT_TIMEOUT_SECONDS) -> FetchResul
 
                     if content_type == "text/plain":
                         extracted = decoded.strip()
+                        published_at = extract_published_at("", validated_url)
                     else:
                         extracted = (
                             trafilatura.extract(
@@ -300,6 +365,7 @@ def fetch_text(url: str, timeout: float = DEFAULT_TIMEOUT_SECONDS) -> FetchResul
                             )
                             or ""
                         ).strip()
+                        published_at = extract_published_at(decoded, validated_url)
 
                     retrieved_at = datetime.now(timezone.utc).isoformat()
                     final_domain = _extract_domain(validated_url) or domain
@@ -311,6 +377,7 @@ def fetch_text(url: str, timeout: float = DEFAULT_TIMEOUT_SECONDS) -> FetchResul
                         page_retrieved=bool(extracted),
                         retrieved_at=retrieved_at,
                         error=None if extracted else FRIENDLY_FETCH_ERROR,
+                        published_at=published_at,
                     )
 
     except (UnsafeURLError, httpx.HTTPError, ValueError):

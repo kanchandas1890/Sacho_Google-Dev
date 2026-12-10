@@ -78,10 +78,15 @@ def init_db() -> None:
                 excerpt TEXT NOT NULL,
                 reason TEXT NOT NULL,
                 source_type TEXT NOT NULL,
+                source_tier TEXT,
                 PRIMARY KEY (investigation_id, id),
                 FOREIGN KEY (investigation_id) REFERENCES investigations(id) ON DELETE CASCADE
             );
         """)
+
+        cols = {row[1] for row in conn.execute("PRAGMA table_info(evidence);").fetchall()}
+        if "source_tier" not in cols:
+            conn.execute("ALTER TABLE evidence ADD COLUMN source_tier TEXT;")
 
         conn.execute("CREATE INDEX IF NOT EXISTS idx_claims_investigation ON claims(investigation_id);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_evidence_investigation ON evidence(investigation_id);")
@@ -196,8 +201,8 @@ def save_investigation_results(
                 """
                 INSERT INTO evidence (
                     id, investigation_id, title, source, domain, url, stance,
-                    published_at, retrieved_at, page_retrieved, excerpt, reason, source_type
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    published_at, retrieved_at, page_retrieved, excerpt, reason, source_type, source_tier
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     ev["id"],
@@ -213,6 +218,7 @@ def save_investigation_results(
                     ev["excerpt"],
                     ev["reason"],
                     ev["source_type"],
+                    ev.get("source_tier"),
                 ),
             )
 
@@ -262,6 +268,7 @@ def get_investigation(investigation_id: str) -> Optional[Dict[str, Any]]:
                 "excerpt": e_dict["excerpt"],
                 "reason": e_dict["reason"],
                 "source_type": e_dict["source_type"],
+                "source_tier": e_dict.get("source_tier"),
             })
 
         try:
